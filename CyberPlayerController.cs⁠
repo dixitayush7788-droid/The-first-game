@@ -1,0 +1,87 @@
+using UnityEngine;
+
+public class CyberPlayerController : MonoBehaviour
+{
+    [Header("Movement Settings")]
+    public float normalSpeed = 6.0f;
+    public float sprintSpeed = 10.0f;
+    private float currentSpeed;
+    
+    [Header("Physics & Smoothness")]
+    public float turnSmoothTime = 0.1f;
+    private float turnSmoothVelocity;
+    private CharacterController controller;
+
+    [Header("GTA Style Cover System")]
+    public bool isInCover = false;
+    public float coverSpeedMultiplier = 0.5f;
+    public LayerMask coverLayer; // Jisse deewar detect hogi
+
+    [Header("References")]
+    public WantedSystem wantedSystem; // Wanted system se connect karne ke liye
+
+    void Start()
+    {
+        controller = GetComponent<CharacterController>();
+        currentSpeed = normalSpeed;
+    }
+
+    void Update()
+    {
+        // 1. Wanted Level ke hisab se player ki thodi speed aur reflex badhegi (Adrenaline Rush)
+        if (wantedSystem != null && wantedSystem.currentWantedStars > 3)
+        {
+            currentSpeed = sprintSpeed; // 3 star se upar player automatic tez bhaagega
+        }
+        else if (!isInCover)
+        {
+            currentSpeed = normalSpeed;
+        }
+
+        // 2. Simple Joystick/Keyboard Input (For Testing)
+        float horizontal = Input.GetAxisRaw("Horizontal");
+        float vertical = Input.GetAxisRaw("Vertical");
+        Vector3 direction = new Vector3(horizontal, 0f, vertical).normalized;
+
+        // 3. GTA Cover System Trigger (Spacebar ya Button se deewar ke piche chhupna)
+        if (Input.GetKeyDown(KeyCode.C))
+        {
+            ToggleCover();
+        }
+
+        if (direction.magnitude >= 0.1f && !isInCover)
+        {
+            // Player ko smooth turn karwana j जिधर wo ja raha hai
+            float targetAngle = Mathf.Atan2(direction.x, direction.z) * Mathf.Rad2Deg;
+            float angle = Mathf.SmoothDampAngle(transform.eulerAngles.y, targetAngle, ref turnSmoothVelocity, turnSmoothTime);
+            transform.rotation = Quaternion.Euler(0f, angle, 0f);
+
+            // Move the player forward
+            controller.Move(direction * currentSpeed * Time.deltaTime);
+        }
+        else if (isInCover)
+        {
+            // Agar cover me hai toh sirf deewar ke sahare left-right slide karega (GTA Realism)
+            Vector3 coverMovement = new Vector3(horizontal, 0f, 0f);
+            controller.Move(coverMovement * (normalSpeed * coverSpeedMultiplier) * Time.deltaTime);
+        }
+    }
+
+    // Deewar ke piche chhupne aur bahar nikalne ka logic
+    void ToggleCover()
+    {
+        // Raycast lagakar check karenge ki kya aage koi deewar hai
+        RaycastHit hit;
+        if (!isInCover && Physics.Raycast(transform.position, transform.forward, out hit, 1.5f, coverLayer))
+        {
+            isInCover = true;
+            Debug.Log("Cyber-Chor is now IN COVER. Enemy detection chance reduced!");
+            // Yahan animation trigger dalenge baad me
+        }
+        else
+        {
+            isInCover = false;
+            Debug.Log("Exited cover.");
+        }
+    }
+}
